@@ -1,0 +1,59 @@
+name: Build Powermanga (Sailfish)
+
+# Builds the aarch64 RPM in the Sailfish SDK and publishes it as a build
+# artifact (download it from the Actions page). Not wired into any store yet.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SFOS_RELEASE: "5.2.0.15"
+  SFOS_ARCH: "aarch64"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY" 2>/dev/null || true
+          sudo docker image prune -af 2>/dev/null || true
+          df -h /
+
+      - name: Build harbour-powermanga (aarch64) in Sailfish SDK
+        run: |
+          mkdir -p out && chmod a+rwx out
+          docker run --rm --privileged \
+            -v "$PWD:/src:ro" \
+            -v "$PWD/out:/out" \
+            coderus/sailfishos-platform-sdk:${SFOS_RELEASE} \
+            /bin/bash -lc '
+              set -e
+              TARGET=$(sdk-assistant list 2>/dev/null | grep -oE "SailfishOS-[0-9.]+-'"${SFOS_ARCH}"'" | head -1)
+              [ -z "$TARGET" ] && TARGET="SailfishOS-'"${SFOS_RELEASE}"'-'"${SFOS_ARCH}"'"
+              echo "== build target: $TARGET =="
+              mkdir -p /home/mersdk/build
+              cp -a /src/. /home/mersdk/build/
+              rm -rf /home/mersdk/build/.git /home/mersdk/build/out /home/mersdk/build/RPMS /home/mersdk/build/build
+              cd /home/mersdk/build
+              mb2 --target "$TARGET" build
+              for r in RPMS/*.rpm; do
+                case "$r" in *-debuginfo-*|*-debugsource-*) ;; *) cp -v "$r" /out/;; esac
+              done
+            '
+          echo "=== built ==="; ls -l out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: powermanga-rpm
+          path: out/*.rpm
+          if-no-files-found: warn
