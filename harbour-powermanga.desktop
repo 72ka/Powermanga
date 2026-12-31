@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=generic
+Name=Powermanga
+Comment=Arcade shoot 'em up
+Icon=harbour-powermanga
+Exec=harbour-powermanga
+
+[X-Sailjail]
+# SDL2 game; reads its data from /usr/share/games/powermanga. No sandbox for now.
+Sandboxing=Disabled
+OrganizationName=cz.powermanga
+ApplicationName=harbour-powermanga
