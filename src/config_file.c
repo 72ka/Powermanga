@@ -94,12 +94,24 @@ configfile_reset_values ()
 void
 configfile_print (void)
 {
+  Sint32 l;
+  if (power_conf == NULL)
+    {
+      return;
+    }
+  /* guard the language index: an out-of-range value would make the %s below
+     dereference a wild pointer and crash (seen on the Callback). */
+  l = power_conf->lang;
+  if (l < 0 || l >= MAX_OF_LANGUAGES)
+    {
+      l = EN_LANG;
+    }
   LOG_INF ("fullscreen: %i; nosound: %i; resolution: %i; "
            "verbose: %i; difficulty: %i; lang: %s; scale_x: %i"
            "; joy_config %i %i %i %i %i; nosync: %i",
            power_conf->fullscreen, power_conf->nosound,
            power_conf->resolution, power_conf->verbose,
-           power_conf->difficulty, lang_to_text[power_conf->lang],
+           power_conf->difficulty, lang_to_text[l],
            power_conf->scale_x, power_conf->joy_x_axis,
            power_conf->joy_y_axis, power_conf->joy_fire,
            power_conf->joy_option, power_conf->joy_start, power_conf->nosync);
@@ -621,5 +633,10 @@ configfile_scan_arguments (Sint32 arg_count, char **arg_values)
 const char *
 configfile_get_lang (void)
 {
+  if (power_conf == NULL || power_conf->lang < 0
+      || power_conf->lang >= MAX_OF_LANGUAGES)
+    {
+      return lang_to_text[EN_LANG];
+    }
   return lang_to_text[power_conf->lang];
 }
