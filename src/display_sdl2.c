@@ -25,6 +25,7 @@
  * MA  02110-1301, USA.
  */
 #include "config.h"
+#include <stdlib.h>
 #include "powermanga.h"
 #include "tools.h"
 #include "assembler.h"
@@ -108,6 +109,7 @@ bool psp_buttons[PSP_NUM_BUTTONS];
 static SDL_Window *main_window = NULL;
 /* SDL2 renderer */
 static SDL_Renderer *main_renderer = NULL;
+static SDL_Texture *screen_texture = NULL;
 
 /* SDL surfaces */
 #define MAX_OF_SURFACES 100
@@ -147,6 +149,7 @@ static void display_640x400 (void);
 static void display_scale_x (void);
 #endif
 static SDL_Surface *create_surface (Uint32 width, Uint32 height);
+static void present_frame (void);
 static void get_rgb_mask (Uint32 * rmask, Uint32 * gmask, Uint32 * bmask);
 static void free_surface (SDL_Surface * surface);
 static void free_surfaces (void);
@@ -224,6 +227,7 @@ display_init (void)
 #ifdef USE_SDL_JOYSTICK
   sdl_flag |= SDL_INIT_JOYSTICK;
 #endif
+  setenv ("SDL_VIDEODRIVER", "wayland", 0);
   if (SDL_Init (sdl_flag) < 0)
     {
       LOG_ERR ("SDL_Init() failed: %s", SDL_GetError ());
@@ -288,9 +292,9 @@ init_video_mode (void)
 #endif
 #else
 	
-	if (power_conf->fullscreen > 0)
+	if (1) /* Sailfish: always fullscreen */
     {
-      flag = flag | SDL_WINDOW_FULLSCREEN;
+      flag = flag | SDL_WINDOW_FULLSCREEN_DESKTOP;
     }
 		
   width = window_width;
@@ -326,14 +330,17 @@ init_video_mode (void)
 	  return FALSE;
     }
       
-  public_surface = SDL_GetWindowSurface(main_window);
+  public_surface = SDL_CreateRGBSurfaceWithFormat (0, width, height, SDL_BITSPERPIXEL(SDL_GetWindowPixelFormat(main_window)), SDL_GetWindowPixelFormat(main_window));
   if (public_surface == NULL)
     {
       LOG_ERR ("SDL_GetWindowSurface() return %s", SDL_GetError ());
       return FALSE;
     }
 	
-  main_renderer = SDL_CreateSoftwareRenderer(public_surface);
+  main_renderer = SDL_CreateRenderer (main_window, -1, 0);
+  SDL_SetHint (SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
+  SDL_RenderSetLogicalSize (main_renderer, width, height);
+  screen_texture = SDL_CreateTexture (main_renderer, SDL_GetWindowPixelFormat(main_window), SDL_TEXTUREACCESS_STREAMING, width, height);
   if (main_renderer == NULL) 
     {
 	  LOG_ERR("SDL_CreateSoftwareRenderer() return %s", SDL_GetError());
@@ -362,7 +369,7 @@ init_video_mode (void)
 
   /* clear screen */  
   SDL_FillRect(public_surface, NULL, 0);
-  SDL_UpdateWindowSurface(main_window);
+  present_frame ();
 
 #ifdef POWERMANGA_GP2X
   /* The native resolution is 320x200, so we scale up to 320x240
@@ -378,7 +385,7 @@ init_video_mode (void)
 
   /* force redraw entirely the screen */
   update_all = TRUE;
-  if (power_conf->fullscreen > 0)
+  if (1) /* Sailfish: always fullscreen */
     {
       SDL_ShowCursor (SDL_DISABLE);
     }
@@ -1432,7 +1439,7 @@ display_movie (void)
           {
             LOG_ERR ("SDL_BlitSurface() return %s", SDL_GetError ());
           }
-		  SDL_UpdateWindowSurface(main_window);
+		  present_frame ();
       }
       break;
 
@@ -1471,7 +1478,7 @@ display_movie (void)
           }
       }
 
-	  SDL_UpdateWindowSurface(main_window);
+	  present_frame ();
       break;
 
       /* scale 2x, 3x or 4x mode */
@@ -1488,7 +1495,7 @@ display_movie (void)
 #ifdef __EMSCRIPTEN__
       SDL_UnlockSurface (public_surface);
 #endif
-	  SDL_UpdateWindowSurface(main_window);
+	  present_frame ();
       break;
     }
 }
@@ -1643,7 +1650,7 @@ display_320x200 (void)
           is_player_score_displayed = FALSE;
         }
     }
-  SDL_UpdateWindowSurface(main_window);
+  present_frame ();
 }
 
 /**
@@ -1762,7 +1769,7 @@ display_scale_x (void)
   SDL_UnlockSurface (public_surface);
 #endif
 
-  SDL_UpdateWindowSurface(main_window);
+  present_frame ();
 }
 #endif
 
@@ -2034,7 +2041,7 @@ display_640x400 (void)
   SDL_UnlockSurface (scalex_surface);
 #endif
 
- SDL_UpdateWindowSurface(main_window);
+ present_frame ();
 }
 
 #ifdef USE_SDL_JOYSTICK
@@ -2126,8 +2133,10 @@ display_free (void)
 #ifdef USE_SDL_JOYSTICK
   display_close_joysticks ();
 #endif
+  if (screen_texture) { SDL_DestroyTexture (screen_texture); screen_texture = NULL; }
   SDL_DestroyRenderer(main_renderer);
   main_renderer = NULL;
+  if (public_surface) { SDL_FreeSurface (public_surface); public_surface = NULL; }
   SDL_DestroyWindow(main_window);
   main_window = NULL;
   SDL_Quit ();
@@ -2574,3 +2583,16 @@ show_page_order (Sint32 num, char *lang, Sint32 page_num)
 
 
 #endif
+
+
+/* Present the offscreen frame scaled (letterboxed) to the fullscreen window. */
+static void
+present_frame (void)
+{
+  if (main_renderer == NULL || screen_texture == NULL || public_surface == NULL)
+    return;
+  SDL_UpdateTexture (screen_texture, NULL, public_surface->pixels, public_surface->pitch);
+  SDL_RenderClear (main_renderer);
+  SDL_RenderCopy (main_renderer, screen_texture, NULL, NULL);
+  SDL_RenderPresent (main_renderer);
+}
