@@ -104,9 +104,11 @@ static const char *musics_filenames[] = {
 };
 #else
 static const char *musics_filenames[] = {
-  "sounds/music_menu.zik",
-  "sounds/music_game.zik",
-  "sounds/music_congratulations.zik"
+  /* Sailfish/Callback: SDL_mixer cannot read the native .zik modules, so use
+     the OGG set (decoded via Mix_LoadMUS; load is non-fatal below). */
+  "sounds/handheld_console/music_menu.ogg",
+  "sounds/handheld_console/music_game.ogg",
+  "sounds/handheld_console/music_congratulations.ogg"
 };
 #endif
 
@@ -147,6 +149,8 @@ sound_once_init (void)
       power_conf->nosound = 1;
       return 1;
     }
+  /* preload the OGG decoder; if unavailable, music load stays non-fatal below */
+  Mix_Init (MIX_INIT_OGG);
 #ifdef POWERMANGA_GPX2
   /* we need a reduced audio rate for the GP2X to make sure sound
    * doesn't lag */
@@ -167,11 +171,14 @@ sound_once_init (void)
   Mix_AllocateChannels (MAX_OF_CHANNELS);
   if (!sound_music_play (MUSIC_INTRO))
     {
-      return FALSE;
+      /* do not abort the whole game if the music cannot be decoded; keep the
+         sound effects and run silently music-wise. */
+      LOG_ERR ("could not load intro music; continuing without music");
+      music_enabled = FALSE;
     }
 
   /*
-   * load waves sounds files 
+   * load waves sounds files
    */
   sound_samples_len = 0;
   for (i = 0; i < SOUND_NUMOF; i++)
