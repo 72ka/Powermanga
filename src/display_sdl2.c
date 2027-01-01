@@ -1252,6 +1252,17 @@ key_status (const Uint8 * k)
   keys_down[K_UP]    |= k[SDL_SCANCODE_5];
   keys_down[K_DOWN]  |= k[SDL_SCANCODE_0];
   keys_down[K_SPACE] |= k[SDL_SCANCODE_8];
+  /* landscape: the view is rotated 90 deg clockwise, so rotate the movement
+     directions to match the physical keys (phone held turned 90 deg). */
+  if (rotate_display)
+    {
+      int pu = keys_down[K_UP], pd = keys_down[K_DOWN];
+      int pl = keys_down[K_LEFT], pr = keys_down[K_RIGHT];
+      keys_down[K_LEFT] = pu;
+      keys_down[K_RIGHT] = pd;
+      keys_down[K_DOWN] = pl;
+      keys_down[K_UP] = pr;
+    }
   keys_down[K_C] = k[scancode_c];
   keys_down[K_G] = k[scancode_g];
   keys_down[K_E] = k[scancode_e];
