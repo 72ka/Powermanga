@@ -1236,6 +1236,12 @@ key_status (const Uint8 * k)
     {
       keys_down[K_SPACE] |= k[SDL_SCANCODE_RETURN];
     }
+  /* Callback keypad: 7=left, 9=right, 5=up, 0=down, 8=fire */
+  keys_down[K_LEFT]  |= k[SDL_SCANCODE_7];
+  keys_down[K_RIGHT] |= k[SDL_SCANCODE_9];
+  keys_down[K_UP]    |= k[SDL_SCANCODE_5];
+  keys_down[K_DOWN]  |= k[SDL_SCANCODE_0];
+  keys_down[K_SPACE] |= k[SDL_SCANCODE_8];
   keys_down[K_C] = k[scancode_c];
   keys_down[K_G] = k[scancode_g];
   keys_down[K_E] = k[scancode_e];

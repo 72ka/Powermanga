@@ -8,6 +8,7 @@ Source0:    %{name}-%{version}.tar.bz2
 # SDL2 runtime dependency is added automatically from the linked .so.
 BuildRequires:  cmake >= 3.1
 BuildRequires:  pkgconfig(sdl2)
+BuildRequires:  pkgconfig(SDL2_mixer)
 BuildRequires:  desktop-file-utils
 
 %description
@@ -22,7 +23,7 @@ Callback 8020. Original game by TLK Games (Bruno Ethvignot), GPL-3.0.
 mkdir -p build
 cd build
 cmake -DCMAKE_BUILD_TYPE=Release \
-      -DPOWERMANGA_SDL=ON -DPOWERMANGA_SDL2=ON -DUSE_SDLMIXER=OFF ..
+      -DPOWERMANGA_SDL=ON -DPOWERMANGA_SDL2=ON -DUSE_SDLMIXER=ON ..
 make %{?_smp_mflags}
 
 %install
@@ -30,7 +31,7 @@ rm -rf %{buildroot}
 # executable
 install -D -m 755 build/powermanga %{buildroot}%{_bindir}/%{name}
 # game data: the binary (PREFIX=/usr) looks under /usr/share/games/powermanga/
-for d in data graphics texts; do
+for d in data graphics texts sounds; do
     find "$d" -type f -print0 | while IFS= read -r -d '' f; do
         install -D -m 644 "$f" "%{buildroot}/usr/share/games/powermanga/$f"
     done
