@@ -110,6 +110,10 @@ static SDL_Window *main_window = NULL;
 /* SDL2 renderer */
 static SDL_Renderer *main_renderer = NULL;
 static SDL_Texture *screen_texture = NULL;
+static int tex_w = 0, tex_h = 0;
+/* 0 = portrait (native), 1 = landscape: rotate the view 90 deg because the
+   Sailfish compositor does not rotate a raw SDL2 window. Toggled with # or *. */
+static int rotate_display = 0;
 
 /* SDL surfaces */
 #define MAX_OF_SURFACES 100
@@ -339,8 +343,9 @@ init_video_mode (void)
 	
   main_renderer = SDL_CreateRenderer (main_window, -1, 0);
   SDL_SetHint (SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-  SDL_RenderSetLogicalSize (main_renderer, width, height);
   screen_texture = SDL_CreateTexture (main_renderer, SDL_GetWindowPixelFormat(main_window), SDL_TEXTUREACCESS_STREAMING, width, height);
+  tex_w = width;
+  tex_h = height;
   if (main_renderer == NULL) 
     {
 	  LOG_ERR("SDL_CreateSoftwareRenderer() return %s", SDL_GetError());
@@ -866,6 +871,11 @@ display_handle_events (void)
 				(ke->keysym.sym == SDLK_RETURN)) {
 			   sprites_string_key_down (ke->keysym.sym, ke->keysym.sym);
 			}
+
+            /* toggle portrait <-> landscape: the Sailfish compositor does not
+               rotate a raw SDL2 window, so we rotate the presented frame. */
+            if (ke->keysym.sym == SDLK_HASH || ke->keysym.sym == SDLK_ASTERISK)
+              rotate_display = !rotate_display;
 
             /* save key code pressed */
             key_code_down = ke->keysym.sym;
@@ -2595,10 +2605,40 @@ show_page_order (Sint32 num, char *lang, Sint32 page_num)
 static void
 present_frame (void)
 {
+  int ow = 0, oh = 0;
+  double sx, sy, s;
+  SDL_Rect dst;
   if (main_renderer == NULL || screen_texture == NULL || public_surface == NULL)
     return;
   SDL_UpdateTexture (screen_texture, NULL, public_surface->pixels, public_surface->pitch);
+  SDL_GetRendererOutputSize (main_renderer, &ow, &oh);
+  SDL_SetRenderDrawColor (main_renderer, 0, 0, 0, 255);
   SDL_RenderClear (main_renderer);
-  SDL_RenderCopy (main_renderer, screen_texture, NULL, NULL);
+  if (rotate_display)
+    {
+      /* game rotated 90 deg: its on-screen box is tex_h wide by tex_w tall */
+      sx = (double) ow / (double) tex_h;
+      sy = (double) oh / (double) tex_w;
+      s = sx < sy ? sx : sy;
+      /* dst is the UN-rotated placeholder; RenderCopyEx rotates it about its
+         centre, so the rotated result fills (tex_h*s) x (tex_w*s), centred. */
+      dst.w = (int) (tex_w * s);
+      dst.h = (int) (tex_h * s);
+      dst.x = (ow - dst.w) / 2;
+      dst.y = (oh - dst.h) / 2;
+      SDL_RenderCopyEx (main_renderer, screen_texture, NULL, &dst, 90.0, NULL,
+                        SDL_FLIP_NONE);
+    }
+  else
+    {
+      sx = (double) ow / (double) tex_w;
+      sy = (double) oh / (double) tex_h;
+      s = sx < sy ? sx : sy;
+      dst.w = (int) (tex_w * s);
+      dst.h = (int) (tex_h * s);
+      dst.x = (ow - dst.w) / 2;
+      dst.y = (oh - dst.h) / 2;
+      SDL_RenderCopy (main_renderer, screen_texture, NULL, &dst);
+    }
   SDL_RenderPresent (main_renderer);
 }
