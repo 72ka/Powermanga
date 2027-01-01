@@ -140,7 +140,10 @@ sound_once_init (void)
   music_volume_selected = MIX_MAX_VOLUME;
   music_volume = MIX_MAX_VOLUME;
   start_stop_music = FALSE;
-  music_enabled = TRUE;
+  /* Music is disabled on Sailfish/Callback: Mix_LoadMUS cannot read the native
+     .zik modules, and the device's OGG decoder crashes in Mix_LoadMUS. Keep the
+     WAV sound effects, which work fine. */
+  music_enabled = FALSE;
   module_num_loaded = -1;
   module_num_selected = MUSIC_INTRO;
   if (SDL_Init (SDL_INIT_AUDIO | SDL_INIT_NOPARACHUTE) < 0)
