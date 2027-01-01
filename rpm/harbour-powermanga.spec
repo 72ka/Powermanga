@@ -36,6 +36,9 @@ for d in data graphics texts sounds; do
         install -D -m 644 "$f" "%{buildroot}/usr/share/games/powermanga/$f"
     done
 done
+# empty XCompose file (see XCOMPOSEFILE in display_sdl2.c) to avoid an
+# SDL2/Wayland NULL-compose-table crash on locales without XCompose data
+install -D -m 644 sailfish/Compose %{buildroot}/usr/share/games/powermanga/Compose
 # launcher + icons
 install -D -m 644 %{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
 for s in 86 108 128 172; do

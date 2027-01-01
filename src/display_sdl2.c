@@ -232,6 +232,10 @@ display_init (void)
   sdl_flag |= SDL_INIT_JOYSTICK;
 #endif
   setenv ("SDL_VIDEODRIVER", "wayland", 0);
+  /* Avoid an SDL2/Wayland crash when the locale has no XCompose data (e.g.
+     cs_CZ.utf8): xkbcommon returns a NULL compose table and older SDL crashes
+     on the first key press. Point it at a bundled, valid (empty) Compose file. */
+  setenv ("XCOMPOSEFILE", "/usr/share/games/powermanga/Compose", 1);
   if (SDL_Init (sdl_flag) < 0)
     {
       LOG_ERR ("SDL_Init() failed: %s", SDL_GetError ());

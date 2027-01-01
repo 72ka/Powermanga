@@ -1,0 +1,6 @@
+# Empty XCompose file shipped with Powermanga for Sailfish OS.
+#
+# Some devices have no XCompose data for the active locale (e.g. cs_CZ.utf8).
+# On Wayland, SDL2 then gets a NULL compose table from xkbcommon and older
+# versions crash on the first key press. We point XCOMPOSEFILE at this file so
+# xkbcommon always builds a valid (empty) compose table instead of NULL.
